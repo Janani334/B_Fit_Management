@@ -56,3 +56,20 @@ export function categoryForAge(age: number): Category {
   if (age >= 13) return "TEEN";
   return "CHILD";
 }
+
+// "15 Jan 1990" (for dates like date of birth)
+export function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  }).format(date);
+}
+
+// "19 Dec 2026, 6:20 pm" (Indian time)
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
+  }).format(date);
+}
+
+export const GENDER_LABEL = { MALE: "Male", FEMALE: "Female", OTHER: "Other" } as const;

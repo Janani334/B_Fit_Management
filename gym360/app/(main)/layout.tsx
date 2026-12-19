@@ -7,17 +7,30 @@ import { logoutAction } from "@/app/login/actions";
 export default function MainLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white">
-      <AppNav
-        userSlot={
-          <Suspense fallback={<p className="text-sm text-neutral-500">Loading…</p>}>
-            <UserBox />
-          </Suspense>
-        }
-      />
+      {/* The sidebar reads the current address, so it streams in */}
+      <Suspense fallback={<SidebarPlaceholder />}>
+        <AppNav
+          userSlot={
+            <Suspense fallback={<p className="text-sm text-neutral-500">Loading…</p>}>
+              <UserBox />
+            </Suspense>
+          }
+        />
+      </Suspense>
       <main className="lg:pl-64">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">{children}</div>
       </main>
     </div>
+  );
+}
+
+// Empty dark sidebar shown for a split second while the real one loads
+function SidebarPlaceholder() {
+  return (
+    <>
+      <div className="h-[53px] border-b border-[#FFC107]/20 bg-[#0A0A0A] lg:hidden" />
+      <div className="fixed inset-y-0 left-0 hidden w-64 border-r border-[#FFC107]/20 bg-[#0D0D0D] lg:block" />
+    </>
   );
 }
 

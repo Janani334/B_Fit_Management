@@ -38,6 +38,8 @@ const ACTION_LABEL: Record<string, string> = {
   MEMBER_RESTORED: "Member restored",
   MEMBERSHIP_CREATED: "Membership added",
   MEMBERSHIP_CANCELLED: "Membership cancelled",
+  MEMBERSHIP_FROZEN: "Membership frozen",
+  MEMBERSHIP_RESUMED: "Membership resumed",
 };
 
 const CATEGORY_STYLE = {
@@ -283,6 +285,12 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
                       {typeof after.reason === "string" && (
                         <p className="mt-0.5 text-xs text-neutral-400">Reason: {after.reason}</p>
                       )}
+                      {typeof after.daysAdded === "number" && (
+                        <p className="mt-0.5 text-xs text-neutral-400">
+                          Expiry moved by {after.daysAdded} day{after.daysAdded === 1 ? "" : "s"} → {String(after.newEndDate)}
+                        </p>
+                      )}
+
                       {h.action === "MEMBER_UPDATED" && (
                         <ul className="mt-1 space-y-0.5 text-xs text-neutral-400">
                           {Object.keys(after).map((key) => (

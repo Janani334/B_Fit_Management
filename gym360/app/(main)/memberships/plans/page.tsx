@@ -6,6 +6,7 @@ import { formatRupees, paiseToInput } from "@/lib/money";
 import { durationLabel } from "@/lib/plans";
 import { savePlanAction, togglePlanAction } from "./actions";
 import { PlanForm } from "./plan-form";
+import { MembershipsTabs } from "@/components/memberships-tabs";
 
 export const metadata = { title: "Membership plans · GYM360" };
 
@@ -14,7 +15,8 @@ type Props = PageProps<"/memberships/plans">;
 export default function PlansPage(props: Props) {
   return (
     <div>
-      <h1 className="mb-1 text-2xl font-extrabold text-[#FFC107]">Membership plans</h1>
+      <h1 className="mb-4 text-2xl font-extrabold text-[#FFC107]">Memberships</h1>
+      <MembershipsTabs current="plans" />
       <p className="mb-6 text-sm text-neutral-400">The plans you offer. Each new membership copies the plan&apos;s fee and length.</p>
       <Suspense fallback={<p className="text-neutral-400">Loading plans…</p>}>
         <PlansContent searchParams={props.searchParams} />

@@ -3,15 +3,24 @@ import { prisma } from "@/lib/prisma";
 import { formatDate, toIsoDate, todayInIndia } from "@/lib/members";
 import { formatRupees } from "@/lib/money";
 import { durationLabel } from "@/lib/plans";
-import { STATE_LABEL, STATE_STYLE, daysBetween, displayState } from "@/lib/memberships";
+import { STATE_LABEL, STATE_STYLE, addDays, daysBetween, displayState } from "@/lib/memberships";
 import { ConfirmAction } from "@/components/confirm-action";
-import { cancelMembershipAction } from "@/app/(main)/members/[code]/membership/actions";
+import {
+  cancelMembershipAction,
+  freezeMembershipAction,
+  resumeMembershipAction,
+} from "@/app/(main)/members/[code]/membership/actions";
 
 type Props = { memberId: string; memberCode: string; readOnly?: boolean };
+
+function showIso(iso: string) {
+  return formatDate(new Date(`${iso}T00:00:00Z`));
+}
 
 export async function MembershipCard({ memberId, memberCode, readOnly = false }: Props) {
   const memberships = await prisma.membership.findMany({
     where: { memberId },
+    include: { freezes: { orderBy: { startDate: "desc" } } },
     orderBy: { startDate: "desc" },
   });
 
@@ -28,13 +37,19 @@ export async function MembershipCard({ memberId, memberCode, readOnly = false }:
     rows[0];
   const others = rows.filter((r) => r.id !== current?.id);
   const daysLeft = current && current.shown === "ACTIVE" ? daysBetween(today, current.end) : null;
+
+  const openFreeze = current?.freezes.find((f) => f.endDate === null);
+  const frozenSoFar = openFreeze ? Math.max(0, daysBetween(toIsoDate(openFreeze.startDate), today)) : 0;
+
+  const canFreeze = !readOnly && current?.shown === "ACTIVE";
+  const canResume = !readOnly && current?.shown === "FROZEN";
   const canCancel = !readOnly && current && ["ACTIVE", "UPCOMING", "FROZEN"].includes(current.shown);
 
   return (
     <section className="rounded-xl border border-[#FFC107]/15 bg-[#111111] p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-bold uppercase tracking-wider text-[#FFC107]">Membership & renewals</h2>
-        {!readOnly && (
+        {!readOnly && current?.shown !== "FROZEN" && (
           <Link
             href={`/members/${memberCode}/membership`}
             className="rounded-lg bg-[#FFC107] px-3 py-1.5 text-xs font-bold text-black hover:brightness-110"
@@ -61,11 +76,20 @@ export async function MembershipCard({ memberId, memberCode, readOnly = false }:
             <p className="mt-2 text-sm text-neutral-300">
               {formatDate(current.startDate)} → <span className="font-semibold text-[#FFC107]">{formatDate(current.endDate)}</span>
             </p>
+
             {daysLeft !== null && (
               <p className={`mt-1 text-sm font-semibold ${daysLeft <= 7 ? "text-amber-400" : "text-emerald-300"}`}>
                 {daysLeft === 0 ? "Expires today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
               </p>
             )}
+
+            {openFreeze && (
+              <p className="mt-1 text-sm font-semibold text-cyan-300">
+                Frozen since {formatDate(openFreeze.startDate)} · {frozenSoFar} day{frozenSoFar === 1 ? "" : "s"} so far
+                {openFreeze.reason ? ` · ${openFreeze.reason}` : ""}
+              </p>
+            )}
+
             <p className="mt-2 text-sm text-neutral-400">
               Fee {formatRupees(current.finalFeePaise)}
               {current.discountPaise > 0 && (
@@ -73,18 +97,57 @@ export async function MembershipCard({ memberId, memberCode, readOnly = false }:
               )}
             </p>
 
-            {canCancel && (
-              <div className="mt-3">
-                <ConfirmAction
-                  action={cancelMembershipAction.bind(null, current.id, memberCode)}
-                  triggerLabel="Cancel membership"
-                  title={`Cancel ${current.membershipCode}?`}
-                  message="The membership will be marked as Cancelled and kept in the history. Any refund is handled in Payments."
-                  confirmLabel="Yes, cancel it"
-                  askReason
-                  danger
-                  small
-                />
+            {(canFreeze || canResume || canCancel) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {canFreeze && (
+                  <ConfirmAction
+                    action={freezeMembershipAction.bind(null, current.id, memberCode)}
+                    triggerLabel="Freeze"
+                    title={`Freeze ${current.membershipCode}?`}
+                    message="The membership pauses from today. When you resume it, the expiry date moves forward by the number of frozen days."
+                    confirmLabel="Yes, freeze"
+                    askReason
+                    small
+                  />
+                )}
+                {canResume && (
+                  <ConfirmAction
+                    action={resumeMembershipAction.bind(null, current.id, memberCode)}
+                    triggerLabel="Resume"
+                    title={`Resume ${current.membershipCode}?`}
+                    message={`Frozen for ${frozenSoFar} day${frozenSoFar === 1 ? "" : "s"}. The expiry will move from ${formatDate(current.endDate)} to ${showIso(addDays(current.end, frozenSoFar))}.`}
+                    confirmLabel="Yes, resume"
+                    small
+                  />
+                )}
+                {canCancel && (
+                  <ConfirmAction
+                    action={cancelMembershipAction.bind(null, current.id, memberCode)}
+                    triggerLabel="Cancel membership"
+                    title={`Cancel ${current.membershipCode}?`}
+                    message="The membership will be marked as Cancelled and kept in the history. Any refund is handled in Payments."
+                    confirmLabel="Yes, cancel it"
+                    askReason
+                    danger
+                    small
+                  />
+                )}
+              </div>
+            )}
+
+            {current.freezes.some((f) => f.endDate !== null) && (
+              <div className="mt-3 border-t border-neutral-800 pt-2">
+                <p className="mb-1 text-xs uppercase tracking-wider text-neutral-500">Freeze history</p>
+                <ul className="space-y-0.5 text-xs text-neutral-400">
+                  {current.freezes
+                    .filter((f) => f.endDate !== null)
+                    .map((f) => (
+                      <li key={f.id}>
+                        {formatDate(f.startDate)} → {f.endDate ? formatDate(f.endDate) : ""} · +{f.daysAdded ?? 0} days
+                        {f.reason ? ` · ${f.reason}` : ""}
+                      </li>
+                    ))}
+                </ul>
               </div>
             )}
           </div>

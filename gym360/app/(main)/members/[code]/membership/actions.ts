@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/session";
 import { formatDate, isValidIsoDate, toIsoDate, todayInIndia } from "@/lib/members";
 import { rupeesToPaise } from "@/lib/money";
 import { membershipEndDate } from "@/lib/plans";
-import { addDays } from "@/lib/memberships";
+import { addDays, daysBetween } from "@/lib/memberships";
 import type { ConfirmState } from "@/components/confirm-action";
 
 export type MembershipFormState = {
@@ -14,6 +14,7 @@ export type MembershipFormState = {
   values: Record<string, string>;
 };
 
+// ───────── ADD / RENEW A MEMBERSHIP ─────────
 export async function createMembershipAction(
   memberCode: string,
   _previous: MembershipFormState,
@@ -61,12 +62,13 @@ export async function createMembershipAction(
       const plan = await tx.membershipPlan.findUnique({ where: { id: values.planId } });
       if (!plan || !plan.isActive) throw new Error("PLAN_NOT_AVAILABLE");
 
-      // Block overlapping memberships
+      // Block overlapping memberships, and renewals while frozen
       const latest = await tx.membership.findFirst({
         where: { memberId: member.id, state: { not: "CANCELLED" } },
         orderBy: { endDate: "desc" },
         include: { next: true },
       });
+      if (latest && latest.state === "FROZEN") throw new Error("FROZEN");
       if (latest) {
         const latestEnd = toIsoDate(latest.endDate);
         if (values.startDate <= latestEnd) throw new Error(`OVERLAP:${latestEnd}`);
@@ -129,6 +131,7 @@ export async function createMembershipAction(
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message === "MEMBER_NOT_FOUND") return { errors: { form: "This member no longer exists." }, values };
+    if (message === "FROZEN") return { errors: { form: "The current membership is frozen. Resume it before adding a renewal." }, values };
     if (message === "PLAN_NOT_AVAILABLE") return { errors: { planId: "This plan is no longer available. Choose another." }, values };
     if (message.startsWith("OVERLAP:")) {
       const latestEnd = message.slice("OVERLAP:".length);
@@ -146,7 +149,6 @@ export async function createMembershipAction(
 
   redirect(`/members/${memberCode}?membership=${membershipCode}`);
 }
-
 
 // ───────── CANCEL A MEMBERSHIP ─────────
 export async function cancelMembershipAction(
@@ -189,6 +191,117 @@ export async function cancelMembershipAction(
   } catch (error) {
     console.error("Cancel membership failed:", error);
     return { error: "Could not cancel the membership. Check your internet connection and try again." };
+  }
+
+  redirect(`/members/${memberCode}`);
+}
+
+// ───────── FREEZE A MEMBERSHIP ─────────
+export async function freezeMembershipAction(
+  membershipId: string,
+  memberCode: string,
+  _previous: ConfirmState,
+  formData: FormData
+): Promise<ConfirmState> {
+  const user = await requireUser();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 3) return { error: "Please enter a reason (at least 3 letters)." };
+
+  const membership = await prisma.membership.findUnique({
+    where: { id: membershipId },
+    include: { member: true, next: true },
+  });
+  if (!membership || membership.member.memberCode !== memberCode) return { error: "Membership not found." };
+
+  const today = todayInIndia();
+  const start = toIsoDate(membership.startDate);
+  const end = toIsoDate(membership.endDate);
+  if (membership.state !== "ACTIVE" || start > today || end < today) {
+    return { error: "Only a membership that is running today can be frozen." };
+  }
+  if (membership.next && membership.next.state !== "CANCELLED") {
+    return {
+      error: `A renewal (${membership.next.membershipCode}) is already booked after this membership. Cancel that renewal first.`,
+    };
+  }
+
+  try {
+    await prisma.$transaction([
+      prisma.membership.update({ where: { id: membershipId }, data: { state: "FROZEN" } }),
+      prisma.membershipFreeze.create({
+        data: { membershipId, startDate: new Date(`${today}T00:00:00Z`), reason },
+      }),
+      prisma.member.update({ where: { id: membership.memberId }, data: { status: "FROZEN" } }),
+      prisma.auditLog.create({
+        data: {
+          action: "MEMBERSHIP_FROZEN",
+          entityType: "Member",
+          entityId: membership.memberId,
+          userId: user.id,
+          after: { membershipCode: membership.membershipCode, planName: membership.planName, reason, frozenFrom: today },
+        },
+      }),
+    ]);
+  } catch (error) {
+    console.error("Freeze membership failed:", error);
+    return { error: "Could not freeze the membership. Check your internet connection and try again." };
+  }
+
+  redirect(`/members/${memberCode}`);
+}
+
+// ───────── RESUME A FROZEN MEMBERSHIP ─────────
+export async function resumeMembershipAction(
+  membershipId: string,
+  memberCode: string,
+  _previous: ConfirmState,
+  _formData: FormData
+): Promise<ConfirmState> {
+  const user = await requireUser();
+
+  const membership = await prisma.membership.findUnique({
+    where: { id: membershipId },
+    include: { member: true, freezes: { where: { endDate: null } } },
+  });
+  if (!membership || membership.member.memberCode !== memberCode) return { error: "Membership not found." };
+  if (membership.state !== "FROZEN") return { error: "This membership is not frozen." };
+
+  const openFreeze = membership.freezes[0];
+  if (!openFreeze) return { error: "No open freeze was found for this membership." };
+
+  const today = todayInIndia();
+  const frozenDays = Math.max(0, daysBetween(toIsoDate(openFreeze.startDate), today));
+  const newEnd = addDays(toIsoDate(membership.endDate), frozenDays);
+
+  try {
+    await prisma.$transaction([
+      prisma.membershipFreeze.update({
+        where: { id: openFreeze.id },
+        data: { endDate: new Date(`${today}T00:00:00Z`), daysAdded: frozenDays },
+      }),
+      prisma.membership.update({
+        where: { id: membershipId },
+        data: { state: "ACTIVE", endDate: new Date(`${newEnd}T00:00:00Z`) },
+      }),
+      prisma.member.update({ where: { id: membership.memberId }, data: { status: "ACTIVE" } }),
+      prisma.auditLog.create({
+        data: {
+          action: "MEMBERSHIP_RESUMED",
+          entityType: "Member",
+          entityId: membership.memberId,
+          userId: user.id,
+          after: {
+            membershipCode: membership.membershipCode,
+            planName: membership.planName,
+            daysAdded: frozenDays,
+            newEndDate: newEnd,
+          },
+        },
+      }),
+    ]);
+  } catch (error) {
+    console.error("Resume membership failed:", error);
+    return { error: "Could not resume the membership. Check your internet connection and try again." };
   }
 
   redirect(`/members/${memberCode}`);

@@ -13,7 +13,7 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, ready: true },
-  { href: "/members", label: "Members", icon: Users, ready: false },
+  { href: "/members", label: "Members", icon: Users, ready: true },
   { href: "/memberships", label: "Memberships", icon: BadgeCheck, ready: false },
   { href: "/payments", label: "Payments", icon: IndianRupee, ready: false },
   { href: "/attendance", label: "Attendance", icon: CalendarCheck, ready: false },

@@ -40,3 +40,113 @@ model Session {
   @@index([userId])
   @@map("sessions")
 }
+
+
+// ───────────── MEMBERS ─────────────
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MemberCategory {
+  ADULT
+  TEEN
+  CHILD
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+  FROZEN
+}
+
+enum ContactOwner {
+  SELF
+  PARENT
+  GUARDIAN
+  OTHER
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  SMS
+  NONE
+}
+
+model Member {
+  id                     String         @id @default(uuid())
+  memberCode             String         @unique // GYM0001, GYM0002 ...
+  fullName               String
+  dateOfBirth            DateTime       @db.Date
+  gender                 Gender
+  category               MemberCategory
+  photoUrl               String?
+  address                String?
+  city                   String?
+  emergencyContactName   String?
+  emergencyContactNumber String?
+  registrationDate       DateTime       @default(now()) @db.Date
+  status                 MemberStatus   @default(ACTIVE)
+  medicalNotes           String?
+  notes                  String?
+  deletedAt              DateTime?      // soft delete: never really erased
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  contact MemberContact?
+
+  @@index([fullName])
+  @@index([status])
+  @@index([category])
+  @@map("members")
+}
+
+// Who receives calls/reminders for this member (kept separate from personal info)
+model MemberContact {
+  id               String              @id @default(uuid())
+  memberId         String              @unique
+  member           Member              @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  primaryMobile    String              // NOT unique: families can share one number
+  contactOwner     ContactOwner        // whose number it is
+  guardianName     String?             // required when owner is PARENT/GUARDIAN
+  relationship     String?             // e.g. Father, Mother, Uncle
+  alternateMobile  String?
+  whatsappEnabled  Boolean             @default(true)
+  smsEnabled       Boolean             @default(true)
+  preferredChannel NotificationChannel @default(WHATSAPP)
+  contactVerified  Boolean             @default(false)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([primaryMobile])
+  @@index([alternateMobile])
+  @@map("member_contacts")
+}
+
+// Safe number generator for GYM0001, GYM0002 ...
+model Counter {
+  name  String @id
+  value Int    @default(0)
+
+  @@map("counters")
+}
+
+// History of every important change
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String   // e.g. MEMBER_CREATED, MEMBER_UPDATED
+  entityType String   // e.g. Member
+  entityId   String
+  userId     String?
+  deviceId   String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

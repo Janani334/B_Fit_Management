@@ -14,7 +14,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { archiveMemberAction, restoreMemberAction } from "../actions";
 import { PaymentsCard } from "@/components/payments-card";
 import { formatRupees } from "@/lib/money";
-
+import { AttendanceCard } from "@/components/attendance-card";
 
 
 
@@ -283,7 +283,7 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
         </Card>
 
         <PaymentsCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
-        <ComingLater title="Attendance" phase="Phase 5" />
+        <AttendanceCard memberId={member.id} />
         <ComingLater title="Workouts & fitness progress" phase="Phase 6" />
 
         <Card title="Activity timeline" className="lg:col-span-2">

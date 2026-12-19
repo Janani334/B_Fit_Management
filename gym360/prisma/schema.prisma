@@ -22,5 +22,21 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  sessions     Session[]
   @@map("users")
+}
+
+// A logged-in browser/device. Only a hash of the login token is stored.
+model Session {
+  id                String   @id
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt         DateTime
+  absoluteExpiresAt DateTime
+  lastSeenAt        DateTime @default(now())
+  userAgent         String?
+  createdAt         DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
 }

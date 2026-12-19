@@ -45,6 +45,8 @@ const ACTION_LABEL: Record<string, string> = {
   MEMBERSHIP_FROZEN: "Membership frozen",
   MEMBERSHIP_RESUMED: "Membership resumed",
   PAYMENT_RECORDED: "Payment received",
+  PAYMENT_REVERSED: "Payment reversed",
+  REFUND_RECORDED: "Refund given",
 };
 
 const CATEGORY_STYLE = {
@@ -297,9 +299,11 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
                       {typeof after.reason === "string" && (
                         <p className="mt-0.5 text-xs text-neutral-400">Reason: {after.reason}</p>
                       )}
-                      {typeof after.amountPaise === "number" && h.action === "PAYMENT_RECORDED" && (
+                       {typeof after.amountPaise === "number" &&
+                        (h.action === "PAYMENT_RECORDED" || h.action === "REFUND_RECORDED") && (
                         <p className="mt-0.5 text-xs text-neutral-400">
-                          {formatRupees(after.amountPaise)} · {String(after.method)} · Receipt {String(after.receiptNumber)}
+                          {formatRupees(after.amountPaise)} · {String(after.method)} ·{" "}
+                          {h.action === "REFUND_RECORDED" ? `Refund ${String(after.refundNumber)}` : `Receipt ${String(after.receiptNumber)}`}
                         </p>
                       )}
 

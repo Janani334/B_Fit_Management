@@ -97,6 +97,7 @@ model Member {
   updatedAt              DateTime       @updatedAt
 
   contact MemberContact?
+  memberships Membership[]
 
   @@index([fullName])
   @@index([status])
@@ -149,4 +150,92 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ───────────── MEMBERSHIPS ─────────────
+
+enum DurationUnit {
+  DAY
+  MONTH
+}
+
+enum MembershipKind {
+  NEW
+  RENEWAL
+  PLAN_CHANGE
+}
+
+enum MembershipState {
+  ACTIVE     // shown as Active, Upcoming or Expired depending on the dates
+  FROZEN
+  CANCELLED
+}
+
+// A plan the owner offers, e.g. "3 Months – ₹2,500"
+model MembershipPlan {
+  id               String       @id @default(uuid())
+  name             String
+  durationValue    Int
+  durationUnit     DurationUnit
+  defaultFeePaise  Int          // ₹2,500 is stored as 250000
+  description      String?
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  memberships Membership[]
+
+  @@map("membership_plans")
+}
+
+// One membership period for one member
+model Membership {
+  id               String          @id @default(uuid())
+  membershipCode   String          @unique // MS0001, MS0002 ...
+  memberId         String
+  member           Member          @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  planId           String?
+  plan             MembershipPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  // Copied from the plan at the time of joining: never changes afterwards
+  planName         String
+  durationValue    Int
+  durationUnit     DurationUnit
+
+  kind             MembershipKind  @default(NEW)
+  previousId       String?         @unique
+  previous         Membership?     @relation("Renewals", fields: [previousId], references: [id], onDelete: Restrict)
+  next             Membership?     @relation("Renewals")
+
+  startDate        DateTime        @db.Date
+  endDate          DateTime        @db.Date   // expiry date (moves forward after a freeze)
+  agreedFeePaise   Int
+  discountPaise    Int             @default(0)
+  finalFeePaise    Int             // agreed fee minus discount
+  state            MembershipState @default(ACTIVE)
+  notes            String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  freezes MembershipFreeze[]
+
+  @@index([memberId])
+  @@index([endDate])
+  @@index([state])
+  @@map("memberships")
+}
+
+// Freeze history: e.g. frozen 10 Jan – 20 Jan → expiry moves 11 days later
+model MembershipFreeze {
+  id            String     @id @default(uuid())
+  membershipId  String
+  membership    Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  startDate     DateTime   @db.Date
+  endDate       DateTime?  @db.Date   // empty while still frozen
+  daysAdded     Int?                  // filled in when resumed
+  reason        String?
+  createdAt     DateTime   @default(now())
+
+  @@index([membershipId])
+  @@map("membership_freezes")
 }

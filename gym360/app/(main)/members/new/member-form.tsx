@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { createMemberAction, findMembersByPhoneAction, type MemberFormState } from "../actions";
-import { CATEGORY_LABEL, calculateAge, categoryForAge, isValidIsoDate, todayInIndia } from "@/lib/members";
+import { CATEGORY_LABEL, calculateAge, categoryForAge, isValidIsoDate, } from "@/lib/members";
 
 type PhoneMatch = Awaited<ReturnType<typeof findMembersByPhoneAction>>[number];
 
@@ -39,7 +39,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function MemberForm() {
+export function MemberForm({ today }: { today: string }) {
   const [state, formAction, pending] = useActionState(createMemberAction, initialState);
   const v = state.values;
   const e = state.errors;
@@ -50,7 +50,6 @@ export function MemberForm() {
   const [matches, setMatches] = useState<PhoneMatch[]>([]);
   const [checking, startCheck] = useTransition();
 
-  const today = todayInIndia();
   const age = isValidIsoDate(dob) && dob <= today ? calculateAge(dob, today) : null;
   const category = age === null ? null : categoryForAge(age);
 

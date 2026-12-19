@@ -16,7 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/members", label: "Members", icon: Users, ready: true },
   { href: "/memberships", label: "Memberships", icon: BadgeCheck, ready: true },
   { href: "/payments", label: "Payments", icon: IndianRupee, ready: true },
-  { href: "/attendance", label: "Attendance", icon: CalendarCheck, ready: false },
+  { href: "/attendance", label: "Attendance", icon: CalendarCheck, ready: true },
   { href: "/workouts", label: "Workouts", icon: Dumbbell, ready: false },
   { href: "/progress", label: "Fitness Progress", icon: TrendingUp, ready: false },
   { href: "/trainers", label: "Trainers", icon: UserCog, ready: false },

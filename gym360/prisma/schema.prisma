@@ -100,6 +100,8 @@ model Member {
   memberships Membership[]
   payments    Payment[]
   refunds     Refund[]
+  attendance  Attendance[]
+  qrToken     String?      @unique // secret random code printed in the member's QR
 
   @@index([fullName])
   @@index([status])
@@ -333,4 +335,57 @@ model MembershipAdjustment {
 
   @@index([membershipId])
   @@map("membership_adjustments")
+}
+
+// ───────────── ATTENDANCE ─────────────
+
+enum AttendanceMethod {
+  MANUAL
+  QR
+  MEMBER_PHONE   // member scanned the gym poster with their own phone
+}
+
+model Attendance {
+  id               String           @id @default(uuid())
+  clientRequestId  String?          @unique // stops a double-tap creating two check-ins
+  memberId         String
+  member           Member           @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  attendanceDate   DateTime         @db.Date   // the day, in Indian time
+  checkInAt        DateTime
+  checkOutAt       DateTime?
+  method           AttendanceMethod @default(MANUAL)
+  membershipStatus String           // ACTIVE / EXPIRED / FROZEN / NONE at check-in time
+  voidedAt         DateTime?        // marked wrong: kept, but not counted
+  voidReason       String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([attendanceDate])
+  @@index([memberId, attendanceDate])
+  @@map("attendance")
+}
+
+
+// ───────────── SETTINGS & MEMBER PHONES ─────────────
+
+// Simple key/value settings, e.g. gym QR code and opening hours
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+// A member's phone that has been verified once (so they don't type details every visit)
+model MemberDevice {
+  id            String    @id @default(uuid())
+  tokenHash     String    @unique // only a hash of the phone's secret is stored
+  primaryMobile String
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  revokedAt     DateTime?
+
+  @@index([primaryMobile])
+  @@map("member_devices")
 }

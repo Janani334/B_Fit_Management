@@ -47,6 +47,9 @@ const ACTION_LABEL: Record<string, string> = {
   PAYMENT_RECORDED: "Payment received",
   PAYMENT_REVERSED: "Payment reversed",
   REFUND_RECORDED: "Refund given",
+  QR_ISSUED: "QR card created",
+  QR_REPLACED: "QR card replaced (old card disabled)",
+  ATTENDANCE_VOIDED: "Attendance entry voided",
 };
 
 const CATEGORY_STYLE = {
@@ -182,6 +185,12 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
             />
           ) : (
             <>
+              <Link
+                href={`/qr/${member.memberCode}`}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#FFC107]/60 px-4 py-2 text-sm font-semibold text-[#FFC107] transition hover:bg-[#FFC107] hover:text-black"
+              >
+                QR card
+              </Link>
               <Link
                 href={`/members/${member.memberCode}/edit`}
                 className="inline-flex items-center gap-2 rounded-lg border border-[#FFC107]/60 px-4 py-2 text-sm font-semibold text-[#FFC107] transition hover:bg-[#FFC107] hover:text-black"

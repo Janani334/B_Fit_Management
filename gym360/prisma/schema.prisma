@@ -98,6 +98,8 @@ model Member {
 
   contact MemberContact?
   memberships Membership[]
+  payments    Payment[]
+  refunds     Refund[]
 
   @@index([fullName])
   @@index([status])
@@ -218,6 +220,9 @@ model Membership {
   updatedAt        DateTime        @updatedAt
 
   freezes MembershipFreeze[]
+  allocations PaymentAllocation[]
+  refunds     Refund[]
+  adjustments MembershipAdjustment[]
 
   @@index([memberId])
   @@index([endDate])
@@ -238,4 +243,94 @@ model MembershipFreeze {
 
   @@index([membershipId])
   @@map("membership_freezes")
+}
+
+// ───────────── PAYMENTS ─────────────
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  VALID
+  REVERSED   // entered by mistake: kept for records, not counted
+}
+
+// Money received from a member
+model Payment {
+  id              String        @id @default(uuid())
+  receiptNumber   String        @unique  // RCT0001, RCT0002 ...
+  clientRequestId String?       @unique  // stops the same payment being saved twice
+  memberId        String
+  member          Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  paymentDate     DateTime      @db.Date
+  amountPaise     Int
+  method          PaymentMethod
+  reference       String?       // UPI / transaction / cheque number
+  notes           String?
+  status          PaymentStatus @default(VALID)
+  reversedAt      DateTime?
+  reversalReason  String?
+  createdAt       DateTime      @default(now())
+
+  allocations PaymentAllocation[]
+  refunds     Refund[]
+
+  @@index([memberId])
+  @@index([paymentDate])
+  @@index([status])
+  @@map("payments")
+}
+
+// How much of a payment goes to which membership
+model PaymentAllocation {
+  id           String     @id @default(uuid())
+  paymentId    String
+  payment      Payment    @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  amountPaise  Int
+
+  @@unique([paymentId, membershipId])
+  @@index([membershipId])
+  @@map("payment_allocations")
+}
+
+// Money given back to a member
+model Refund {
+  id              String        @id @default(uuid())
+  refundNumber    String        @unique  // RFD0001 ...
+  clientRequestId String?       @unique
+  memberId        String
+  member          Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  membershipId    String
+  membership      Membership    @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  paymentId       String?
+  payment         Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  refundDate      DateTime      @db.Date
+  amountPaise     Int
+  method          PaymentMethod
+  reason          String
+  createdAt       DateTime      @default(now())
+
+  @@index([memberId])
+  @@index([membershipId])
+  @@map("refunds")
+}
+
+// Correction to the amount due, e.g. part of the fee waived
+model MembershipAdjustment {
+  id           String     @id @default(uuid())
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  amountPaise  Int        // positive = member owes less
+  reason       String
+  createdAt    DateTime   @default(now())
+
+  @@index([membershipId])
+  @@map("membership_adjustments")
 }

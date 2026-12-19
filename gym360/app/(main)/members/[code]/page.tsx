@@ -12,6 +12,10 @@ import { FIELD_LABEL } from "@/lib/member-snapshot";
 import { MembershipCard } from "@/components/membership-card";
 import { ConfirmAction } from "@/components/confirm-action";
 import { archiveMemberAction, restoreMemberAction } from "../actions";
+import { PaymentsCard } from "@/components/payments-card";
+import { formatRupees } from "@/lib/money";
+
+
 
 
 export const metadata = { title: "Member profile · GYM360" };
@@ -40,6 +44,7 @@ const ACTION_LABEL: Record<string, string> = {
   MEMBERSHIP_CANCELLED: "Membership cancelled",
   MEMBERSHIP_FROZEN: "Membership frozen",
   MEMBERSHIP_RESUMED: "Membership resumed",
+  PAYMENT_RECORDED: "Payment received",
 };
 
 const CATEGORY_STYLE = {
@@ -84,7 +89,7 @@ function ComingLater({ title, phase }: { title: string; phase: string }) {
 async function Profile({ params, searchParams }: { params: Props["params"]; searchParams: Props["searchParams"] }) {
   await requireUser();
   const { code } = await params;
-  const { updated } = await searchParams;
+  const { updated, paid } = await searchParams;
 
   // Archived members can still be opened (to view history or restore)
   const member = await prisma.member.findFirst({
@@ -132,6 +137,13 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
       {updated === "0" && (
         <p className="rounded-lg border border-neutral-600 bg-white/5 px-4 py-2 text-sm text-neutral-300">
           No changes were made.
+        </p>
+      )}
+
+            {typeof paid === "string" && (
+        <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
+           ✔ Payment recorded. Receipt {paid}.{" "}
+          <Link href={`/receipts/${paid}`} className="font-semibold underline">View / print receipt</Link>
         </p>
       )}
 
@@ -259,7 +271,7 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
           </p>
         </Card>
 
-        <ComingLater title="Payments & balance" phase="Phase 4" />
+        <PaymentsCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
         <ComingLater title="Attendance" phase="Phase 5" />
         <ComingLater title="Workouts & fitness progress" phase="Phase 6" />
 
@@ -285,6 +297,12 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
                       {typeof after.reason === "string" && (
                         <p className="mt-0.5 text-xs text-neutral-400">Reason: {after.reason}</p>
                       )}
+                      {typeof after.amountPaise === "number" && h.action === "PAYMENT_RECORDED" && (
+                        <p className="mt-0.5 text-xs text-neutral-400">
+                          {formatRupees(after.amountPaise)} · {String(after.method)} · Receipt {String(after.receiptNumber)}
+                        </p>
+                      )}
+
                       {typeof after.daysAdded === "number" && (
                         <p className="mt-0.5 text-xs text-neutral-400">
                           Expiry moved by {after.daysAdded} day{after.daysAdded === 1 ? "" : "s"} → {String(after.newEndDate)}

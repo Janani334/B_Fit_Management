@@ -28,3 +28,19 @@ body {
 html {
   color-scheme: dark;
 }
+
+/* Receipts: print colours exactly, white page, A5 size */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  @page {
+    size: A5;
+    margin: 8mm;
+  }
+}

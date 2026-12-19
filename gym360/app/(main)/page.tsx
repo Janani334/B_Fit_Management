@@ -93,6 +93,7 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
           <option value="INACTIVE">Inactive</option>
           <option value="EXPIRED">Expired</option>
           <option value="FROZEN">Frozen</option>
+          <option value="ARCHIVED">Archived (deleted)</option>
         </select>
         <button
           type="submit"

@@ -341,3 +341,73 @@ export async function findMembersByPhoneAction(rawPhone: string, excludeCode?: s
     guardianName: c.guardianName,
   }));
 }
+
+// ───────── ARCHIVE ("DELETE") AND RESTORE ─────────
+import type { ConfirmState } from "@/components/confirm-action";
+
+export async function archiveMemberAction(
+  memberCode: string,
+  _previous: ConfirmState,
+  formData: FormData
+): Promise<ConfirmState> {
+  const user = await requireUser();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 3) return { error: "Please enter a reason (at least 3 letters)." };
+
+  const member = await prisma.member.findFirst({ where: { memberCode, deletedAt: null } });
+  if (!member) return { error: "Member not found, or already archived." };
+
+  // Don't archive someone with a running membership: cancel it first
+  const today = todayInIndia();
+  const running = await prisma.membership.findFirst({
+    where: {
+      memberId: member.id,
+      state: { not: "CANCELLED" },
+      endDate: { gte: new Date(`${today}T00:00:00Z`) },
+    },
+  });
+  if (running) {
+    return { error: `This member has a running membership (${running.membershipCode}). Cancel it first from the membership card.` };
+  }
+
+  try {
+    await prisma.$transaction([
+      prisma.member.update({
+        where: { id: member.id },
+        data: { deletedAt: new Date(), status: "INACTIVE" },
+      }),
+      prisma.auditLog.create({
+        data: { action: "MEMBER_ARCHIVED", entityType: "Member", entityId: member.id, userId: user.id, after: { reason } },
+      }),
+    ]);
+  } catch (error) {
+    console.error("Archive member failed:", error);
+    return { error: "Could not archive the member. Check your internet connection and try again." };
+  }
+
+  redirect(`/members/${memberCode}`);
+}
+
+export async function restoreMemberAction(
+  memberCode: string,
+  _previous: ConfirmState,
+  _formData: FormData
+): Promise<ConfirmState> {
+  const user = await requireUser();
+  const member = await prisma.member.findFirst({ where: { memberCode, deletedAt: { not: null } } });
+  if (!member) return { error: "Member not found, or not archived." };
+
+  try {
+    await prisma.$transaction([
+      prisma.member.update({ where: { id: member.id }, data: { deletedAt: null } }),
+      prisma.auditLog.create({
+        data: { action: "MEMBER_RESTORED", entityType: "Member", entityId: member.id, userId: user.id },
+      }),
+    ]);
+  } catch (error) {
+    console.error("Restore member failed:", error);
+    return { error: "Could not restore the member. Check your internet connection and try again." };
+  }
+
+  redirect(`/members/${memberCode}`);
+}

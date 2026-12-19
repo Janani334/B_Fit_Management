@@ -9,6 +9,10 @@ import {
   formatDateTime, formatMobile, toIsoDate,
 } from "@/lib/members";
 import { FIELD_LABEL } from "@/lib/member-snapshot";
+import { MembershipCard } from "@/components/membership-card";
+import { ConfirmAction } from "@/components/confirm-action";
+import { archiveMemberAction, restoreMemberAction } from "../actions";
+
 
 export const metadata = { title: "Member profile · GYM360" };
 
@@ -30,6 +34,10 @@ export default function MemberProfilePage(props: Props) {
 const ACTION_LABEL: Record<string, string> = {
   MEMBER_CREATED: "Member registered",
   MEMBER_UPDATED: "Member details updated",
+  MEMBER_ARCHIVED: "Member archived (deleted)",
+  MEMBER_RESTORED: "Member restored",
+  MEMBERSHIP_CREATED: "Membership added",
+  MEMBERSHIP_CANCELLED: "Membership cancelled",
 };
 
 const CATEGORY_STYLE = {
@@ -76,11 +84,13 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
   const { code } = await params;
   const { updated } = await searchParams;
 
+  // Archived members can still be opened (to view history or restore)
   const member = await prisma.member.findFirst({
-    where: { memberCode: code.toUpperCase(), deletedAt: null },
+    where: { memberCode: code.toUpperCase() },
     include: { contact: true },
   });
   if (!member) notFound();
+  const archived = member.deletedAt !== null;
 
   const [family, history] = await Promise.all([
     member.contact
@@ -106,6 +116,12 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
 
   return (
     <div className="space-y-6">
+      {archived && (
+        <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          This member was archived (deleted) on {member.deletedAt ? formatDateTime(member.deletedAt) : ""}.
+          They are hidden from lists and search. All history is kept, and you can restore them.
+        </p>
+      )}
       {updated === "1" && (
         <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
           ✔ Changes saved.
@@ -126,20 +142,48 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
             <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CATEGORY_STYLE[member.category]}`}>
               {CATEGORY_LABEL[member.category]}
             </span>
-            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[member.status]}`}>
-              {member.status.charAt(0) + member.status.slice(1).toLowerCase()}
-            </span>
+            {archived ? (
+              <span className="rounded bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-300">Archived</span>
+            ) : (
+              <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[member.status]}`}>
+                {member.status.charAt(0) + member.status.slice(1).toLowerCase()}
+              </span>
+            )}
             <span className="text-neutral-400">
               Age {age} · {GENDER_LABEL[member.gender]} · Registered {formatDate(member.registrationDate)}
             </span>
           </div>
         </div>
-        <Link
-          href={`/members/${member.memberCode}/edit`}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#FFC107]/60 px-4 py-2 text-sm font-semibold text-[#FFC107] transition hover:bg-[#FFC107] hover:text-black"
-        >
-          <Pencil className="h-4 w-4" /> Edit
-        </Link>
+
+        <div className="flex flex-wrap gap-2">
+          {archived ? (
+            <ConfirmAction
+              action={restoreMemberAction.bind(null, member.memberCode)}
+              triggerLabel="Restore member"
+              title={`Restore ${member.fullName}?`}
+              message="They will appear in the members list and search again, with all their history."
+              confirmLabel="Yes, restore"
+            />
+          ) : (
+            <>
+              <Link
+                href={`/members/${member.memberCode}/edit`}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#FFC107]/60 px-4 py-2 text-sm font-semibold text-[#FFC107] transition hover:bg-[#FFC107] hover:text-black"
+              >
+                <Pencil className="h-4 w-4" /> Edit
+              </Link>
+              <ConfirmAction
+                action={archiveMemberAction.bind(null, member.memberCode)}
+                triggerLabel="Delete"
+                title={`Delete ${member.fullName}?`}
+                message="The member will be archived: hidden from lists and search. Their memberships, payments and history are kept, and you can restore them later."
+                confirmLabel="Yes, archive member"
+                askReason
+                danger
+              />
+            </>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -172,6 +216,8 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
             <p className="text-sm text-neutral-500">No contact recorded.</p>
           )}
         </Card>
+
+        <MembershipCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
 
         <Card title={`Family on the same number (${family.length})`}>
           {family.length === 0 ? (
@@ -211,7 +257,6 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
           </p>
         </Card>
 
-        <ComingLater title="Membership & renewals" phase="Phase 3" />
         <ComingLater title="Payments & balance" phase="Phase 4" />
         <ComingLater title="Attendance" phase="Phase 5" />
         <ComingLater title="Workouts & fitness progress" phase="Phase 6" />
@@ -223,20 +268,27 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
             <ol className="space-y-4">
               {history.map((h) => {
                 const before = (h.before ?? {}) as unknown as Record<string, string | null>;
-                const after = (h.after ?? {}) as unknown as Record<string, string | null>;
-                const showChanges = h.action === "MEMBER_UPDATED";
+                const after = (h.after ?? {}) as unknown as Record<string, string | number | null>;
                 return (
                   <li key={h.id} className="flex gap-3 text-sm">
                     <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#FFC107]" />
                     <div>
-                      <p className="text-neutral-200">{ACTION_LABEL[h.action] ?? h.action}</p>
+                      <p className="text-neutral-200">
+                        {ACTION_LABEL[h.action] ?? h.action}
+                        {typeof after.membershipCode === "string" && (
+                          <span className="text-neutral-400"> · {after.membershipCode} {after.planName}</span>
+                        )}
+                      </p>
                       <p className="text-xs text-neutral-500">{formatDateTime(h.createdAt)}</p>
-                      {showChanges && (
+                      {typeof after.reason === "string" && (
+                        <p className="mt-0.5 text-xs text-neutral-400">Reason: {after.reason}</p>
+                      )}
+                      {h.action === "MEMBER_UPDATED" && (
                         <ul className="mt-1 space-y-0.5 text-xs text-neutral-400">
                           {Object.keys(after).map((key) => (
                             <li key={key}>
                               <span className="text-neutral-500">{FIELD_LABEL[key] ?? key}:</span>{" "}
-                              {before[key] ?? "—"} → <span className="text-neutral-200">{after[key] ?? "—"}</span>
+                              {before[key] ?? "—"} → <span className="text-neutral-200">{String(after[key] ?? "—")}</span>
                             </li>
                           ))}
                         </ul>

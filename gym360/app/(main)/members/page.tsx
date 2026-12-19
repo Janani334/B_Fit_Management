@@ -93,6 +93,7 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
           <option value="INACTIVE">Inactive</option>
           <option value="EXPIRED">Expired</option>
           <option value="FROZEN">Frozen</option>
+          <option value="ARCHIVED">Archived (deleted)</option>
         </select>
         <button
           type="submit"
@@ -167,9 +168,13 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
                       : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[m.status]}`}>
-                      {m.status.charAt(0) + m.status.slice(1).toLowerCase()}
-                    </span>
+                    {m.deletedAt ? (
+                      <span className="rounded bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-300">Archived</span>
+                    ) : (
+                      <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[m.status]}`}>
+                        {m.status.charAt(0) + m.status.slice(1).toLowerCase()}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

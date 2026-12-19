@@ -28,16 +28,25 @@ function badge(status: string) {
 export default function AttendancePage(props: Props) {
   return (
     <div>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-[#FFC107]">Attendance</h1>
-        <Link
-          href="/gym-qr"
-          style={{ background: "linear-gradient(90deg, #FFC107, #FF8C00)" }}
-          className="rounded-lg px-5 py-2.5 text-sm font-extrabold uppercase tracking-wider text-black hover:brightness-110"
-        >
-          Gym QR poster
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href="/attendance/history"
+            className="rounded-lg border border-[#FFC107]/60 px-5 py-2.5 text-sm font-bold text-[#FFC107] hover:bg-[#FFC107] hover:text-black"
+          >
+            History
+          </Link>
+          <Link
+            href="/gym-qr"
+            style={{ background: "linear-gradient(90deg, #FFC107, #FF8C00)" }}
+            className="rounded-lg px-5 py-2.5 text-sm font-extrabold uppercase tracking-wider text-black hover:brightness-110"
+          >
+            Gym QR poster
+          </Link>
         </div>
+      </div>
+        
       <Suspense fallback={<p className="text-neutral-400">Loading attendance…</p>}>
         <AttendanceContent searchParams={props.searchParams} />
       </Suspense>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { todayInIndia } from "@/lib/members";
+import { createMemberAction } from "../actions";
 import { MemberForm } from "./member-form";
 
 export const metadata = { title: "Add member · GYM360" };
@@ -21,8 +22,14 @@ export default function NewMemberPage() {
   );
 }
 
-// Works out today's date fresh on every visit
 async function FormWithToday() {
   await connection();
-  return <MemberForm today={todayInIndia()} />;
+  return (
+    <MemberForm
+      today={todayInIndia()}
+      action={createMemberAction}
+      submitLabel="Save member"
+      cancelHref="/members"
+    />
+  );
 }

@@ -10,6 +10,7 @@ import {
   normalizeMobile,
   todayInIndia,
 } from "@/lib/members";
+import { snapshotFromDb, type MemberSnapshot } from "@/lib/member-snapshot";
 
 export type MemberFormState = {
   errors: Record<string, string>;
@@ -32,21 +33,43 @@ function orNull(value: string): string | null {
   return value === "" ? null : value;
 }
 
-export async function createMemberAction(
-  _previous: MemberFormState,
-  formData: FormData
-): Promise<MemberFormState> {
-  const user = await requireUser();
+type ParsedMember = {
+  fullName: string;
+  dob: string;
+  gender: (typeof GENDERS)[number];
+  category: ReturnType<typeof categoryForAge>;
+  address: string | null;
+  city: string | null;
+  emergencyContactName: string | null;
+  emergencyContactNumber: string | null;
+  medicalNotes: string | null;
+  notes: string | null;
+  primaryMobile: string;
+  contactOwner: (typeof OWNERS)[number];
+  guardianName: string | null;
+  relationship: string | null;
+  alternateMobile: string | null;
+  whatsappEnabled: boolean;
+  smsEnabled: boolean;
+  preferredChannel: (typeof CHANNELS)[number];
+};
 
-  // Keep what was typed so the form can be refilled if there is an error
+// Keep what was typed so the form can be refilled if there is an error
+function collectValues(formData: FormData): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, value] of formData.entries()) {
     if (typeof value === "string" && !key.startsWith("$")) values[key] = value;
   }
+  return values;
+}
 
+// Checks every field. Used by both "add" and "edit".
+function parseMemberForm(formData: FormData): {
+  errors: Record<string, string>;
+  data: ParsedMember | null;
+} {
   const errors: Record<string, string> = {};
 
-  // Personal details
   const fullName = read(formData, "fullName");
   if (fullName.length < 2) errors.fullName = "Enter the member's full name.";
 
@@ -66,7 +89,6 @@ export async function createMemberAction(
   const gender = read(formData, "gender");
   if (!isOneOf(GENDERS, gender)) errors.gender = "Select a gender.";
 
-  // Contact
   const mobile = normalizeMobile(read(formData, "primaryMobile"));
   if (!mobile) errors.primaryMobile = "Enter a valid 10-digit Indian mobile number.";
 
@@ -90,24 +112,112 @@ export async function createMemberAction(
 
   const channel = read(formData, "preferredChannel");
   if (!isOneOf(CHANNELS, channel)) errors.preferredChannel = "Select a reminder method.";
-  const whatsappEnabled = formData.get("whatsappEnabled") === "on";
-  const smsEnabled = formData.get("smsEnabled") === "on";
 
-  // Emergency contact
   const emergencyName = read(formData, "emergencyContactName");
   const emergencyRaw = read(formData, "emergencyContactNumber");
   const emergencyNumber = emergencyRaw ? normalizeMobile(emergencyRaw) : null;
   if (emergencyRaw && !emergencyNumber) errors.emergencyContactNumber = "Enter a valid 10-digit mobile number or leave it empty.";
 
-  if (Object.keys(errors).length > 0 || !category || !mobile
-      || !isOneOf(GENDERS, gender) || !isOneOf(OWNERS, owner) || !isOneOf(CHANNELS, channel)) {
-    return { errors, values };
+  if (
+    Object.keys(errors).length > 0 || !category || !mobile ||
+    !isOneOf(GENDERS, gender) || !isOneOf(OWNERS, owner) || !isOneOf(CHANNELS, channel)
+  ) {
+    return { errors, data: null };
   }
+
+  return {
+    errors,
+    data: {
+      fullName,
+      dob,
+      gender,
+      category,
+      address: orNull(read(formData, "address")),
+      city: orNull(read(formData, "city")),
+      emergencyContactName: orNull(emergencyName),
+      emergencyContactNumber: emergencyNumber,
+      medicalNotes: orNull(read(formData, "medicalNotes")),
+      notes: orNull(read(formData, "notes")),
+      primaryMobile: mobile,
+      contactOwner: owner,
+      guardianName: owner === "SELF" ? null : guardianName,
+      relationship: owner === "SELF" ? null : relationship,
+      alternateMobile,
+      whatsappEnabled: formData.get("whatsappEnabled") === "on",
+      smsEnabled: formData.get("smsEnabled") === "on",
+      preferredChannel: channel,
+    },
+  };
+}
+
+function snapshotFromParsed(d: ParsedMember): MemberSnapshot {
+  return {
+    fullName: d.fullName,
+    dateOfBirth: d.dob,
+    gender: d.gender,
+    category: d.category,
+    address: d.address,
+    city: d.city,
+    emergencyContactName: d.emergencyContactName,
+    emergencyContactNumber: d.emergencyContactNumber,
+    primaryMobile: d.primaryMobile,
+    contactOwner: d.contactOwner,
+    guardianName: d.guardianName,
+    relationship: d.relationship,
+    alternateMobile: d.alternateMobile,
+    whatsappEnabled: d.whatsappEnabled ? "Yes" : "No",
+    smsEnabled: d.smsEnabled ? "Yes" : "No",
+    preferredChannel: d.preferredChannel,
+    medicalNotes: d.medicalNotes,
+    notes: d.notes,
+  };
+}
+
+function memberData(d: ParsedMember) {
+  return {
+    fullName: d.fullName,
+    dateOfBirth: new Date(`${d.dob}T00:00:00Z`),
+    gender: d.gender,
+    category: d.category,
+    address: d.address,
+    city: d.city,
+    emergencyContactName: d.emergencyContactName,
+    emergencyContactNumber: d.emergencyContactNumber,
+    medicalNotes: d.medicalNotes,
+    notes: d.notes,
+  };
+}
+
+function contactData(d: ParsedMember) {
+  return {
+    primaryMobile: d.primaryMobile,
+    contactOwner: d.contactOwner,
+    guardianName: d.guardianName,
+    relationship: d.relationship,
+    alternateMobile: d.alternateMobile,
+    whatsappEnabled: d.whatsappEnabled,
+    smsEnabled: d.smsEnabled,
+    preferredChannel: d.preferredChannel,
+  };
+}
+
+function pick(snapshot: MemberSnapshot, keys: string[]): MemberSnapshot {
+  return Object.fromEntries(keys.map((k) => [k, snapshot[k] ?? null]));
+}
+
+// ───────── ADD MEMBER ─────────
+export async function createMemberAction(
+  _previous: MemberFormState,
+  formData: FormData
+): Promise<MemberFormState> {
+  const user = await requireUser();
+  const values = collectValues(formData);
+  const { errors, data } = parseMemberForm(formData);
+  if (!data) return { errors, values };
 
   let memberCode: string;
   try {
     memberCode = await prisma.$transaction(async (tx) => {
-      // Safely get the next number (no duplicates even if two people save at once)
       const counter = await tx.counter.upsert({
         where: { name: "member" },
         create: { name: "member", value: 1 },
@@ -116,31 +226,7 @@ export async function createMemberAction(
       const code = `GYM${String(counter.value).padStart(4, "0")}`;
 
       const member = await tx.member.create({
-        data: {
-          memberCode: code,
-          fullName,
-          dateOfBirth: new Date(`${dob}T00:00:00Z`),
-          gender,
-          category,
-          address: orNull(read(formData, "address")),
-          city: orNull(read(formData, "city")),
-          emergencyContactName: orNull(emergencyName),
-          emergencyContactNumber: emergencyNumber,
-          medicalNotes: orNull(read(formData, "medicalNotes")),
-          notes: orNull(read(formData, "notes")),
-          contact: {
-            create: {
-              primaryMobile: mobile,
-              contactOwner: owner,
-              guardianName: owner === "SELF" ? null : guardianName,
-              relationship: owner === "SELF" ? null : relationship,
-              alternateMobile,
-              whatsappEnabled,
-              smsEnabled,
-              preferredChannel: channel,
-            },
-          },
-        },
+        data: { memberCode: code, ...memberData(data), contact: { create: contactData(data) } },
       });
 
       await tx.auditLog.create({
@@ -149,7 +235,7 @@ export async function createMemberAction(
           entityType: "Member",
           entityId: member.id,
           userId: user.id,
-          after: { memberCode: code, fullName, dateOfBirth: dob, category, primaryMobile: mobile, contactOwner: owner },
+          after: { memberCode: code, ...snapshotFromParsed(data) },
         },
       });
 
@@ -166,14 +252,81 @@ export async function createMemberAction(
   redirect(`/members?created=${memberCode}`);
 }
 
-// Lists members who already use this mobile number
-export async function findMembersByPhoneAction(rawPhone: string) {
+// ───────── EDIT MEMBER ─────────
+export async function updateMemberAction(
+  memberCode: string,
+  _previous: MemberFormState,
+  formData: FormData
+): Promise<MemberFormState> {
+  const user = await requireUser();
+  const values = collectValues(formData);
+  const { errors, data } = parseMemberForm(formData);
+  if (!data) return { errors, values };
+
+  let changed = false;
+  try {
+    changed = await prisma.$transaction(async (tx) => {
+      const existing = await tx.member.findFirst({
+        where: { memberCode, deletedAt: null },
+        include: { contact: true },
+      });
+      if (!existing) throw new Error("NOT_FOUND");
+
+      const before = snapshotFromDb(existing);
+      const after = snapshotFromParsed(data);
+      const changedKeys = Object.keys(after).filter((k) => before[k] !== after[k]);
+      if (changedKeys.length === 0) return false;
+
+      // Only THIS member's row and THIS member's contact row are updated
+      await tx.member.update({
+        where: { id: existing.id },
+        data: {
+          ...memberData(data),
+          contact: { upsert: { create: contactData(data), update: contactData(data) } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "MEMBER_UPDATED",
+          entityType: "Member",
+          entityId: existing.id,
+          userId: user.id,
+          before: pick(before, changedKeys),
+          after: pick(after, changedKeys),
+        },
+      });
+
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      return { errors: { form: "This member no longer exists." }, values };
+    }
+    console.error("Update member failed:", error);
+    return {
+      errors: { form: "Could not save the changes. Check your internet connection and try again." },
+      values,
+    };
+  }
+
+  redirect(`/members/${memberCode}?updated=${changed ? "1" : "0"}`);
+}
+
+// Lists members who already use this mobile number (optionally skipping one member)
+export async function findMembersByPhoneAction(rawPhone: string, excludeCode?: string) {
   await requireUser();
   const mobile = normalizeMobile(rawPhone);
   if (!mobile) return [];
 
   const contacts = await prisma.memberContact.findMany({
-    where: { primaryMobile: mobile, member: { deletedAt: null } },
+    where: {
+      primaryMobile: mobile,
+      member: {
+        deletedAt: null,
+        ...(excludeCode ? { memberCode: { not: excludeCode } } : {}),
+      },
+    },
     select: {
       guardianName: true,
       member: { select: { memberCode: true, fullName: true, category: true, createdAt: true } },

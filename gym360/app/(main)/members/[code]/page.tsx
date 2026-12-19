@@ -1,26 +1,27 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import {
   CATEGORY_LABEL, GENDER_LABEL, OWNER_LABEL, calculateAge, formatDate,
   formatDateTime, formatMobile, toIsoDate,
 } from "@/lib/members";
+import { FIELD_LABEL } from "@/lib/member-snapshot";
 
 export const metadata = { title: "Member profile · GYM360" };
 
-type Params = PageProps<"/members/[code]">["params"];
+type Props = PageProps<"/members/[code]">;
 
-export default function MemberProfilePage(props: PageProps<"/members/[code]">) {
+export default function MemberProfilePage(props: Props) {
   return (
     <div>
       <Link href="/members" className="mb-4 inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-[#FFC107]">
         <ArrowLeft className="h-4 w-4" /> Back to members
       </Link>
       <Suspense fallback={<p className="text-neutral-400">Loading profile…</p>}>
-        <Profile params={props.params} />
+        <Profile params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
@@ -70,9 +71,10 @@ function ComingLater({ title, phase }: { title: string; phase: string }) {
   );
 }
 
-async function Profile({ params }: { params: Params }) {
+async function Profile({ params, searchParams }: { params: Props["params"]; searchParams: Props["searchParams"] }) {
   await requireUser();
   const { code } = await params;
+  const { updated } = await searchParams;
 
   const member = await prisma.member.findFirst({
     where: { memberCode: code.toUpperCase(), deletedAt: null },
@@ -104,21 +106,40 @@ async function Profile({ params }: { params: Params }) {
 
   return (
     <div className="space-y-6">
+      {updated === "1" && (
+        <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
+          ✔ Changes saved.
+        </p>
+      )}
+      {updated === "0" && (
+        <p className="rounded-lg border border-neutral-600 bg-white/5 px-4 py-2 text-sm text-neutral-300">
+          No changes were made.
+        </p>
+      )}
+
       {/* Header */}
-      <div className="rounded-xl border border-[#FFC107]/30 bg-[#111111] p-5">
-        <p className="font-mono text-sm text-[#FFC107]">{member.memberCode}</p>
-        <h1 className="mt-1 text-3xl font-extrabold text-white">{member.fullName}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CATEGORY_STYLE[member.category]}`}>
-            {CATEGORY_LABEL[member.category]}
-          </span>
-          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[member.status]}`}>
-            {member.status.charAt(0) + member.status.slice(1).toLowerCase()}
-          </span>
-          <span className="text-neutral-400">
-            Age {age} · {GENDER_LABEL[member.gender]} · Registered {formatDate(member.registrationDate)}
-          </span>
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-[#FFC107]/30 bg-[#111111] p-5">
+        <div>
+          <p className="font-mono text-sm text-[#FFC107]">{member.memberCode}</p>
+          <h1 className="mt-1 text-3xl font-extrabold text-white">{member.fullName}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CATEGORY_STYLE[member.category]}`}>
+              {CATEGORY_LABEL[member.category]}
+            </span>
+            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[member.status]}`}>
+              {member.status.charAt(0) + member.status.slice(1).toLowerCase()}
+            </span>
+            <span className="text-neutral-400">
+              Age {age} · {GENDER_LABEL[member.gender]} · Registered {formatDate(member.registrationDate)}
+            </span>
+          </div>
         </div>
+        <Link
+          href={`/members/${member.memberCode}/edit`}
+          className="inline-flex items-center gap-2 rounded-lg border border-[#FFC107]/60 px-4 py-2 text-sm font-semibold text-[#FFC107] transition hover:bg-[#FFC107] hover:text-black"
+        >
+          <Pencil className="h-4 w-4" /> Edit
+        </Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -199,16 +220,31 @@ async function Profile({ params }: { params: Params }) {
           {history.length === 0 ? (
             <p className="text-sm text-neutral-500">No activity yet.</p>
           ) : (
-            <ol className="space-y-3">
-              {history.map((h) => (
-                <li key={h.id} className="flex gap-3 text-sm">
-                  <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#FFC107]" />
-                  <div>
-                    <p className="text-neutral-200">{ACTION_LABEL[h.action] ?? h.action}</p>
-                    <p className="text-xs text-neutral-500">{formatDateTime(h.createdAt)}</p>
-                  </div>
-                </li>
-              ))}
+            <ol className="space-y-4">
+              {history.map((h) => {
+                const before = (h.before ?? {}) as unknown as Record<string, string | null>;
+                const after = (h.after ?? {}) as unknown as Record<string, string | null>;
+                const showChanges = h.action === "MEMBER_UPDATED";
+                return (
+                  <li key={h.id} className="flex gap-3 text-sm">
+                    <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#FFC107]" />
+                    <div>
+                      <p className="text-neutral-200">{ACTION_LABEL[h.action] ?? h.action}</p>
+                      <p className="text-xs text-neutral-500">{formatDateTime(h.createdAt)}</p>
+                      {showChanges && (
+                        <ul className="mt-1 space-y-0.5 text-xs text-neutral-400">
+                          {Object.keys(after).map((key) => (
+                            <li key={key}>
+                              <span className="text-neutral-500">{FIELD_LABEL[key] ?? key}:</span>{" "}
+                              {before[key] ?? "—"} → <span className="text-neutral-200">{after[key] ?? "—"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </Card>

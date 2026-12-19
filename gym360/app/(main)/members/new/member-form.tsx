@@ -2,12 +2,19 @@
 
 import Link from "next/link";
 import { useActionState, useState, useTransition, type ReactNode } from "react";
-import { createMemberAction, findMembersByPhoneAction, type MemberFormState } from "../actions";
-import { CATEGORY_LABEL, calculateAge, categoryForAge, isValidIsoDate, } from "@/lib/members";
+import { findMembersByPhoneAction, type MemberFormState } from "../actions";
+import { CATEGORY_LABEL, calculateAge, categoryForAge, isValidIsoDate } from "@/lib/members";
 
 type PhoneMatch = Awaited<ReturnType<typeof findMembersByPhoneAction>>[number];
 
-const initialState: MemberFormState = { errors: {}, values: {} };
+type MemberFormProps = {
+  today: string;
+  action: (state: MemberFormState, formData: FormData) => Promise<MemberFormState>;
+  initialValues?: Record<string, string>;
+  submitLabel: string;
+  cancelHref: string;
+  excludeCode?: string; // when editing, don't list this member as "already using the number"
+};
 
 const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-black/60 px-3 py-2.5 text-white " +
@@ -39,14 +46,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function MemberForm({ today }: { today: string }) {
-  const [state, formAction, pending] = useActionState(createMemberAction, initialState);
+export function MemberForm({ today, action, initialValues, submitLabel, cancelHref, excludeCode }: MemberFormProps) {
+  const [state, formAction, pending] = useActionState(action, {
+    errors: {},
+    values: initialValues ?? {},
+  });
   const v = state.values;
   const e = state.errors;
-  const submittedBefore = Object.keys(v).length > 0;
+  const hasValues = Object.keys(v).length > 0;
 
-  const [dob, setDob] = useState("");
-  const [owner, setOwner] = useState("SELF");
+  const [dob, setDob] = useState(initialValues?.dateOfBirth ?? "");
+  const [owner, setOwner] = useState(initialValues?.contactOwner || "SELF");
   const [matches, setMatches] = useState<PhoneMatch[]>([]);
   const [checking, startCheck] = useTransition();
 
@@ -55,7 +65,6 @@ export function MemberForm({ today }: { today: string }) {
 
   function handleDobChange(value: string) {
     setDob(value);
-    // Minors usually use a parent's number: switch automatically
     if (isValidIsoDate(value) && value <= today && owner === "SELF") {
       if (categoryForAge(calculateAge(value, today)) !== "ADULT") setOwner("PARENT");
     }
@@ -67,7 +76,7 @@ export function MemberForm({ today }: { today: string }) {
       return;
     }
     startCheck(async () => {
-      setMatches(await findMembersByPhoneAction(value));
+      setMatches(await findMembersByPhoneAction(value, excludeCode));
     });
   }
 
@@ -145,7 +154,7 @@ export function MemberForm({ today }: { today: string }) {
             ) : (
               <>
                 <p className="font-semibold text-[#FFC107]">
-                  This number is already used by {matches.length} member{matches.length > 1 ? "s" : ""}:
+                  This number is also used by {matches.length} other member{matches.length > 1 ? "s" : ""}:
                 </p>
                 <ul className="mt-1 space-y-0.5 text-neutral-200">
                   {matches.map((m) => (
@@ -156,7 +165,7 @@ export function MemberForm({ today }: { today: string }) {
                   ))}
                 </ul>
                 <p className="mt-1 text-xs text-neutral-400">
-                  That&apos;s fine: the new member still gets their own ID and separate records.
+                  That&apos;s fine: each member keeps their own ID and separate records.
                 </p>
               </>
             )}
@@ -179,7 +188,7 @@ export function MemberForm({ today }: { today: string }) {
         </Field>
 
         <Field label="Send reminders by" htmlFor="preferredChannel" required error={e.preferredChannel}>
-          <select id="preferredChannel" name="preferredChannel" defaultValue={v.preferredChannel ?? "WHATSAPP"} className={inputClass}>
+          <select id="preferredChannel" name="preferredChannel" defaultValue={v.preferredChannel || "WHATSAPP"} className={inputClass}>
             <option value="WHATSAPP">WhatsApp</option>
             <option value="SMS">SMS</option>
             <option value="NONE">No reminders</option>
@@ -188,11 +197,11 @@ export function MemberForm({ today }: { today: string }) {
 
         <div className="flex flex-wrap gap-6 sm:col-span-2">
           <label className="flex items-center gap-2 text-sm text-neutral-300">
-            <input type="checkbox" name="whatsappEnabled" defaultChecked={submittedBefore ? v.whatsappEnabled === "on" : true} className="h-4 w-4 accent-[#FFC107]" />
+            <input type="checkbox" name="whatsappEnabled" defaultChecked={hasValues ? v.whatsappEnabled === "on" : true} className="h-4 w-4 accent-[#FFC107]" />
             Number is on WhatsApp
           </label>
           <label className="flex items-center gap-2 text-sm text-neutral-300">
-            <input type="checkbox" name="smsEnabled" defaultChecked={submittedBefore ? v.smsEnabled === "on" : true} className="h-4 w-4 accent-[#FFC107]" />
+            <input type="checkbox" name="smsEnabled" defaultChecked={hasValues ? v.smsEnabled === "on" : true} className="h-4 w-4 accent-[#FFC107]" />
             Can receive SMS
           </label>
         </div>
@@ -217,7 +226,7 @@ export function MemberForm({ today }: { today: string }) {
       </Section>
 
       <div className="flex items-center justify-end gap-3">
-        <Link href="/members" className="rounded-lg border border-neutral-700 px-5 py-2.5 text-sm font-semibold text-neutral-300 hover:bg-white/5">
+        <Link href={cancelHref} className="rounded-lg border border-neutral-700 px-5 py-2.5 text-sm font-semibold text-neutral-300 hover:bg-white/5">
           Cancel
         </Link>
         <button
@@ -225,7 +234,7 @@ export function MemberForm({ today }: { today: string }) {
           style={{ background: "linear-gradient(90deg, #FFC107, #FF8C00)" }}
           className="rounded-lg px-6 py-2.5 text-sm font-extrabold uppercase tracking-wider text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? "Saving…" : "Save member"}
+          {pending ? "Saving…" : submitLabel}
         </button>
       </div>
     </form>

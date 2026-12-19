@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
@@ -30,7 +32,7 @@ export async function createSession(userId: string, userAgent?: string | null) {
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true, // JavaScript in the browser cannot read it
+    httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
@@ -38,7 +40,8 @@ export async function createSession(userId: string, userAgent?: string | null) {
   });
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+// cache() = checked only once per page load, even if used in many places
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -51,13 +54,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   const now = new Date();
 
-  // Session timed out: remove it
   if (session.expiresAt <= now || session.absoluteExpiresAt <= now) {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
   }
 
-  // Still active: extend the idle timer (at most once per minute)
   if (now.getTime() - session.lastSeenAt.getTime() > 60_000) {
     const newExpiry = Math.min(
       now.getTime() + IDLE_TIMEOUT_MS,
@@ -70,6 +71,13 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
 
   return session.user;
+});
+
+// Use in every protected page: returns the user or sends to login
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
 }
 
 export async function deleteCurrentSession() {

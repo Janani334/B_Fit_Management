@@ -64,6 +64,8 @@ const ACTION_LABEL: Record<string, string> = {
   WORKOUT_PLAN_REACTIVATED: "Workout plan made current again",
   MEMBER_TRAINER_CHANGED: "Trainer changed",
   CONTACT_VERIFIED: "Contact number verified",
+  LEAVE_REASON_SET: "Leave reason added",
+  LEAVE_REASON_REMOVED: "Leave reason removed",
 };
 
 const CATEGORY_STYLE = {

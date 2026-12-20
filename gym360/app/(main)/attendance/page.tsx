@@ -28,9 +28,15 @@ function badge(status: string) {
 export default function AttendancePage(props: Props) {
   return (
     <div>
-                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-[#FFC107]">Attendance</h1>
         <div className="flex gap-2">
+          <Link
+            href="/attendance/register"
+            className="rounded-lg bg-[#FFC107] px-4 py-2 text-sm font-bold text-black"
+          >
+            Register
+          </Link>
           <Link
             href="/attendance/history"
             className="rounded-lg border border-[#FFC107]/60 px-5 py-2.5 text-sm font-bold text-[#FFC107] hover:bg-[#FFC107] hover:text-black"

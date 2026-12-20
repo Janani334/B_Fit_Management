@@ -692,3 +692,16 @@ model ReminderLog {
   @@index([memberId])
   @@index([enquiryId])
 }
+
+model MemberLeave {
+  id          String   @id @default(cuid())
+  memberId    String
+  leaveDate   DateTime @db.Date
+  reason      String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([memberId, leaveDate])
+  @@index([leaveDate])
+}

@@ -95,6 +95,7 @@ model Member {
   deletedAt              DateTime?      // soft delete: never really erased
   trainerId String?
   trainer   Trainer? @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  enquiry   Enquiry?
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
 
@@ -589,4 +590,73 @@ model EquipmentService {
   createdAt     DateTime    @default(now())
 
   @@index([equipmentId, servicedOn])
+}
+
+enum EnquirySource {
+  WALK_IN
+  PHONE
+  WHATSAPP
+  INSTAGRAM
+  FACEBOOK
+  GOOGLE
+  REFERRAL
+  OTHER
+}
+
+enum EnquiryStatus {
+  NEW
+  FOLLOW_UP
+  JOINED
+  NOT_INTERESTED
+}
+
+enum FollowUpChannel {
+  CALL
+  WHATSAPP
+  VISIT
+  SMS
+  OTHER
+}
+
+model Enquiry {
+  id               String          @id @default(cuid())
+  enquiryCode      String          @unique
+  fullName         String
+  mobile           String
+  gender           Gender?
+  age              Int?
+  isMinor          Boolean         @default(false)
+  guardianName     String?
+  interestedIn     String?
+  planInterest     String?
+  source           EnquirySource   @default(WALK_IN)
+  referredBy       String?
+  status           EnquiryStatus   @default(NEW)
+  nextFollowUpOn   DateTime?       @db.Date
+  notes            String?
+  closedReason     String?
+  memberId         String?         @unique
+  member           Member?         @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdById      String?
+  deletedAt        DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  followUps EnquiryFollowUp[]
+
+  @@index([mobile])
+  @@index([status, nextFollowUpOn])
+}
+
+model EnquiryFollowUp {
+  id             String          @id @default(cuid())
+  enquiryId      String
+  enquiry        Enquiry         @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  channel        FollowUpChannel
+  outcome        String
+  nextFollowUpOn DateTime?       @db.Date
+  createdById    String?
+  createdAt      DateTime        @default(now())
+
+  @@index([enquiryId, createdAt])
 }

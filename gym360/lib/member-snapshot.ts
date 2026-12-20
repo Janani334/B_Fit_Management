@@ -45,6 +45,15 @@ export const FIELD_LABEL: Record<string, string> = {
   preferredChannel: "Reminders by",
   medicalNotes: "Medical notes",
   notes: "Notes",
+  measuredOn: "Date",
+  weightKg: "Weight (kg)",
+  heightCm: "Height (cm)",
+  chestCm: "Chest (cm)",
+  waistCm: "Waist (cm)",
+  hipCm: "Hip (cm)",
+  armCm: "Arm (cm)",
+  thighCm: "Thigh (cm)",
+  bodyFatPct: "Body fat (%)",
 };
 
 export function snapshotFromDb(m: DbMember): MemberSnapshot {

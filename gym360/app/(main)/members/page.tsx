@@ -5,6 +5,8 @@ import { Search, UserPlus } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { searchMembers } from "@/lib/member-search";
 import { CATEGORY_LABEL, OWNER_LABEL, calculateAge, formatMobile, toIsoDate } from "@/lib/members";
+import { ConfirmAction } from "@/components/confirm-action";
+import { archiveMemberAction, restoreMemberAction } from "./actions";
 
 export const metadata = { title: "Members · GYM360" };
 
@@ -130,7 +132,7 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#FFC107]/15">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="bg-[#111111] text-xs uppercase tracking-wider text-neutral-400">
               <tr>
                 <th className="px-4 py-3">ID</th>
@@ -140,6 +142,7 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
                 <th className="px-4 py-3">Mobile</th>
                 <th className="px-4 py-3">Number of</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-800">
@@ -173,8 +176,47 @@ async function MembersContent({ searchParams }: { searchParams: SearchParams }) 
                     ) : (
                       <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[m.status]}`}>
                         {m.status.charAt(0) + m.status.slice(1).toLowerCase()}
-                      </span>
+                                            </span>
                     )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      <Link
+                        href={`/members/${m.memberCode}`}
+                        className="rounded-lg border border-neutral-600 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:border-[#FFC107] hover:text-[#FFC107]"
+                      >
+                        View
+                      </Link>
+                      {m.deletedAt ? (
+                        <ConfirmAction
+                          action={restoreMemberAction.bind(null, m.memberCode)}
+                          triggerLabel="Restore"
+                          title={`Restore ${m.fullName}?`}
+                          message="They will appear in the members list and search again, with all their history."
+                          confirmLabel="Yes, restore"
+                          small
+                        />
+                      ) : (
+                        <>
+                          <Link
+                            href={`/members/${m.memberCode}/edit`}
+                            className="rounded-lg border border-[#FFC107]/60 px-3 py-1.5 text-xs font-semibold text-[#FFC107] hover:bg-[#FFC107] hover:text-black"
+                          >
+                            Edit
+                          </Link>
+                          <ConfirmAction
+                            action={archiveMemberAction.bind(null, m.memberCode)}
+                            triggerLabel="Delete"
+                            title={`Delete ${m.fullName}?`}
+                            message="The member will be archived: hidden from lists and search. Their memberships, payments and history are kept, and you can restore them later."
+                            confirmLabel="Yes, archive member"
+                            askReason
+                            danger
+                            small
+                          />
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

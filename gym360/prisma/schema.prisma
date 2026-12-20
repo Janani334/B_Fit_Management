@@ -101,6 +101,8 @@ model Member {
   payments    Payment[]
   refunds     Refund[]
   attendance  Attendance[]
+  workoutPlans WorkoutPlan[]
+  measurements FitnessMeasurement[]
   qrToken     String?      @unique // secret random code printed in the member's QR
 
   @@index([fullName])
@@ -388,4 +390,65 @@ model MemberDevice {
 
   @@index([primaryMobile])
   @@map("member_devices")
+}
+
+// ───────────── WORKOUTS & FITNESS ─────────────
+
+model WorkoutPlan {
+  id           String    @id @default(uuid())
+  memberId     String
+  member       Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  name         String    // e.g. "Fat loss – Beginner"
+  goal         String?   // e.g. Weight loss, Muscle gain
+  startDate    DateTime  @db.Date
+  endDate      DateTime? @db.Date
+  instructions String?
+  dietNotes    String?   // diet & fitness recommendations
+  notes        String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  exercises WorkoutExercise[]
+
+  @@index([memberId])
+  @@map("workout_plans")
+}
+
+model WorkoutExercise {
+  id           String      @id @default(uuid())
+  planId       String
+  plan         WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayLabel     String?     // e.g. "Day 1 – Chest"
+  exerciseName String
+  sets         Int?
+  reps         String?     // e.g. "12" or "8-12"
+  weightKg     Float?
+  durationMin  Int?        // for cardio, e.g. 20 minutes
+  restSeconds  Int?
+  notes        String?
+  sortOrder    Int         @default(0)
+
+  @@index([planId])
+  @@map("workout_exercises")
+}
+
+model FitnessMeasurement {
+  id          String   @id @default(uuid())
+  memberId    String
+  member      Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  measuredOn  DateTime @db.Date
+  weightKg    Float?
+  heightCm    Float?
+  chestCm     Float?
+  waistCm     Float?
+  hipCm       Float?
+  armCm       Float?
+  thighCm     Float?
+  bodyFatPct  Float?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([memberId, measuredOn])
+  @@map("fitness_measurements")
 }

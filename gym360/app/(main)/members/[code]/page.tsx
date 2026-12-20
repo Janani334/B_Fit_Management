@@ -15,6 +15,9 @@ import { archiveMemberAction, restoreMemberAction } from "../actions";
 import { PaymentsCard } from "@/components/payments-card";
 import { formatRupees } from "@/lib/money";
 import { AttendanceCard } from "@/components/attendance-card";
+import { FitnessCard } from "@/components/fitness-card";
+import { WorkoutCard } from "@/components/workout-card";
+
 
 
 
@@ -50,6 +53,14 @@ const ACTION_LABEL: Record<string, string> = {
   QR_ISSUED: "QR card created",
   QR_REPLACED: "QR card replaced (old card disabled)",
   ATTENDANCE_VOIDED: "Attendance entry voided",
+  MEASUREMENT_ADDED: "Measurement recorded",
+  MEASUREMENT_DELETED: "Measurement deleted",
+  MEASUREMENT_UPDATED: "Measurement edited",
+  WORKOUT_PLAN_CREATED: "Workout plan created",
+  WORKOUT_PLAN_UPDATED: "Workout plan edited",
+  WORKOUT_PLAN_ENDED: "Workout plan ended",
+  WORKOUT_PLAN_DELETED: "Workout plan deleted",
+  WORKOUT_PLAN_REACTIVATED: "Workout plan made current again",
 };
 
 const CATEGORY_STYLE = {
@@ -284,8 +295,13 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
 
         <PaymentsCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
         <AttendanceCard memberId={member.id} />
-        <ComingLater title="Workouts & fitness progress" phase="Phase 6" />
-
+                <WorkoutCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
+                <FitnessCard
+          memberId={member.id}
+          memberCode={member.memberCode}
+          isAdult={member.category === "ADULT"}
+          readOnly={archived}
+        />
         <Card title="Activity timeline" className="lg:col-span-2">
           {history.length === 0 ? (
             <p className="text-sm text-neutral-500">No activity yet.</p>
@@ -322,7 +338,7 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
                         </p>
                       )}
 
-                      {h.action === "MEMBER_UPDATED" && (
+                      {(h.action === "MEMBER_UPDATED" || h.action === "MEASUREMENT_UPDATED") && (  
                         <ul className="mt-1 space-y-0.5 text-xs text-neutral-400">
                           {Object.keys(after).map((key) => (
                             <li key={key}>

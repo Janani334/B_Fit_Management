@@ -660,3 +660,35 @@ model EnquiryFollowUp {
 
   @@index([enquiryId, createdAt])
 }
+
+enum ReminderKind {
+  EXPIRING
+  EXPIRED
+  PAYMENT_DUE
+  BIRTHDAY
+  ABSENT
+  ENQUIRY_FOLLOWUP
+}
+
+enum ReminderChannel {
+  WHATSAPP
+  SMS
+}
+
+model ReminderLog {
+  id          String          @id @default(cuid())
+  kind        ReminderKind
+  channel     ReminderChannel
+  memberId    String?
+  enquiryId   String?
+  toMobile    String
+  toName      String
+  message     String
+  sentOn      DateTime        @db.Date
+  sentAt      DateTime        @default(now())
+  createdById String?
+
+  @@index([sentOn, kind])
+  @@index([memberId])
+  @@index([enquiryId])
+}

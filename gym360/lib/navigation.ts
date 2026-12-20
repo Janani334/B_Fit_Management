@@ -23,7 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/expenses", label: "Expenses", icon: Receipt, ready: true },
   { href: "/equipment", label: "Equipment", icon: Wrench, ready: true },
   { href: "/enquiries", label: "Enquiries", icon: PhoneCall, ready: true },
-  { href: "/reminders", label: "Reminders", icon: MessageCircle, ready: false },
+  { href: "/reminders", label: "Reminders", icon: MessageCircle, ready: true },
   { href: "/reports", label: "Reports", icon: FileText, ready: false },
   { href: "/settings", label: "Settings", icon: Settings, ready: false },
 ];

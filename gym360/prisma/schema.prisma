@@ -93,6 +93,8 @@ model Member {
   medicalNotes           String?
   notes                  String?
   deletedAt              DateTime?      // soft delete: never really erased
+  trainerId String?
+  trainer   Trainer? @relation(fields: [trainerId], references: [id], onDelete: SetNull)
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
 
@@ -406,6 +408,8 @@ model WorkoutPlan {
   dietNotes    String?   // diet & fitness recommendations
   notes        String?
   isActive     Boolean   @default(true)
+  trainerId String?
+  trainer   Trainer? @relation(fields: [trainerId], references: [id], onDelete: SetNull)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -451,4 +455,68 @@ model FitnessMeasurement {
 
   @@index([memberId, measuredOn])
   @@map("fitness_measurements")
+}
+
+model Trainer {
+  id                 String    @id @default(cuid())
+  trainerCode        String    @unique
+  fullName           String
+  mobile             String
+  email              String?
+  gender             Gender?
+  specialization     String?
+  joinedOn           DateTime  @db.Date
+  monthlySalaryPaise Int?
+  notes              String?
+  isActive           Boolean   @default(true)
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  members      Member[]
+  workoutPlans WorkoutPlan[]
+  expenses     Expense[]
+
+  @@index([mobile])
+  @@index([fullName])
+}
+
+enum ExpenseCategory {
+  RENT
+  ELECTRICITY
+  WATER
+  SALARY
+  EQUIPMENT_PURCHASE
+  EQUIPMENT_REPAIR
+  MAINTENANCE
+  CLEANING
+  SUPPLIES
+  MARKETING
+  INTERNET_PHONE
+  OTHER
+}
+
+model Expense {
+  id              String          @id @default(cuid())
+  expenseCode     String          @unique
+  clientRequestId String          @unique
+  category        ExpenseCategory
+  description     String
+  amountPaise     Int
+  spentOn         DateTime        @db.Date
+  method          PaymentMethod
+  paidTo          String?
+  referenceNo     String?
+  notes           String?
+  trainerId       String?
+  trainer         Trainer?        @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  createdById     String?
+  voidedAt        DateTime?
+  voidReason      String?
+  voidedById      String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([spentOn])
+  @@index([category])
 }

@@ -17,7 +17,7 @@ import { formatRupees } from "@/lib/money";
 import { AttendanceCard } from "@/components/attendance-card";
 import { FitnessCard } from "@/components/fitness-card";
 import { WorkoutCard } from "@/components/workout-card";
-
+import { TrainerCard } from "@/components/trainer-card";
 
 
 
@@ -61,6 +61,7 @@ const ACTION_LABEL: Record<string, string> = {
   WORKOUT_PLAN_ENDED: "Workout plan ended",
   WORKOUT_PLAN_DELETED: "Workout plan deleted",
   WORKOUT_PLAN_REACTIVATED: "Workout plan made current again",
+  MEMBER_TRAINER_CHANGED: "Trainer changed",
 };
 
 const CATEGORY_STYLE = {
@@ -295,6 +296,7 @@ async function Profile({ params, searchParams }: { params: Props["params"]; sear
 
         <PaymentsCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
         <AttendanceCard memberId={member.id} />
+                <TrainerCard memberCode={member.memberCode} readOnly={!!member.deletedAt} />
                 <WorkoutCard memberId={member.id} memberCode={member.memberCode} readOnly={archived} />
                 <FitnessCard
           memberId={member.id}

@@ -510,6 +510,7 @@ model Expense {
   notes           String?
   trainerId       String?
   trainer         Trainer?        @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  equipmentService EquipmentService?
   createdById     String?
   voidedAt        DateTime?
   voidReason      String?
@@ -519,4 +520,73 @@ model Expense {
 
   @@index([spentOn])
   @@index([category])
+}
+
+enum EquipmentType {
+  CARDIO
+  STRENGTH_MACHINE
+  FREE_WEIGHTS
+  ACCESSORY
+  OTHER
+}
+
+enum EquipmentCondition {
+  GOOD
+  NEEDS_SERVICE
+  UNDER_REPAIR
+  OUT_OF_ORDER
+  RETIRED
+}
+
+enum ServiceType {
+  SERVICE
+  REPAIR
+  INSPECTION
+}
+
+model Equipment {
+  id                 String             @id @default(cuid())
+  equipmentCode      String             @unique
+  name               String
+  type               EquipmentType
+  brand              String?
+  modelName          String?
+  serialNo           String?
+  quantity           Int                @default(1)
+  location           String?
+  purchasedOn        DateTime?          @db.Date
+  purchasePricePaise Int?
+  warrantyUntil      DateTime?          @db.Date
+  condition          EquipmentCondition @default(GOOD)
+  serviceEveryDays   Int?
+  nextServiceOn      DateTime?          @db.Date
+  notes              String?
+  deletedAt          DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  services EquipmentService[]
+
+  @@index([condition])
+  @@index([nextServiceOn])
+}
+
+model EquipmentService {
+  id            String      @id @default(cuid())
+  equipmentId   String
+  equipment     Equipment   @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  type          ServiceType
+  servicedOn    DateTime    @db.Date
+  description   String
+  costPaise     Int?
+  vendor        String?
+  nextServiceOn DateTime?   @db.Date
+  expenseId     String?     @unique
+  expense       Expense?    @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  createdById   String?
+  voidedAt      DateTime?
+  voidReason    String?
+  createdAt     DateTime    @default(now())
+
+  @@index([equipmentId, servicedOn])
 }

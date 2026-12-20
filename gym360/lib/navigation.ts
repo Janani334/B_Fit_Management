@@ -24,6 +24,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/equipment", label: "Equipment", icon: Wrench, ready: true },
   { href: "/enquiries", label: "Enquiries", icon: PhoneCall, ready: true },
   { href: "/reminders", label: "Reminders", icon: MessageCircle, ready: true },
-  { href: "/reports", label: "Reports", icon: FileText, ready: false },
-  { href: "/settings", label: "Settings", icon: Settings, ready: false },
+  { href: "/reports", label: "Reports", icon: FileText, ready: true },
+  { href: "/settings", label: "Settings", icon: Settings, ready: true },
 ];

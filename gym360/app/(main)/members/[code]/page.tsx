@@ -21,6 +21,7 @@ import { TrainerCard } from "@/components/trainer-card";
 
 
 
+
 export const metadata = { title: "Member profile · GYM360" };
 
 type Props = PageProps<"/members/[code]">;

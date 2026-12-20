@@ -7,6 +7,7 @@ import { searchMembers } from "@/lib/member-search";
 import { CATEGORY_LABEL, OWNER_LABEL, calculateAge, formatMobile, toIsoDate } from "@/lib/members";
 import { ConfirmAction } from "@/components/confirm-action";
 import { archiveMemberAction, restoreMemberAction } from "./actions";
+import { refreshMemberStatuses } from "@/lib/member-status";
 
 export const metadata = { title: "Members · GYM360" };
 
@@ -55,6 +56,7 @@ const STATUS_STYLE = {
 
 async function MembersContent({ searchParams }: { searchParams: SearchParams }) {
   await requireUser();
+  await refreshMemberStatuses();
   const sp = await searchParams;
   const q = first(sp.q) ?? "";
   const category = first(sp.category) ?? "";
